@@ -890,7 +890,11 @@
         // Se inserta antes del bloque como fallback inicial (el campo email
         // puede no existir todavía en este punto) — positionPointsWidget()
         // lo reubica debajo del email en el primer tick de patchStaticTexts().
-        $widget = $('<div id="popolo-points-widget" style="display:none;margin-bottom:16px;background:#FFF7CF;' +
+        // margin-top:12px (no margin-bottom) — mismo valor que WooCommerce usa
+        // entre TODOS los campos del form (.wc-block-components-text-input
+        // {margin-top:12px}), para que el espacio arriba y abajo del widget
+        // sea igual al que ya existe entre cualquier otro par de campos.
+        $widget = $('<div id="popolo-points-widget" style="display:none;margin-top:12px;background:#FFF7CF;' +
             'border-radius:16px;padding:16px 20px;font-size:14px;color:#1a1a1a;"></div>');
         $block.before($widget);
 
