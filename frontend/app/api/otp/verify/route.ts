@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
   try {
     const res = await fetch(`${config.odoo_url}/api/loyalty/auth`, {
       method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-API-Key': process.env.SYNC_API_KEY || '' },
       body:    JSON.stringify({ identifier: email.trim().toLowerCase(), device_hint }),
       cache:   'no-store',
     })

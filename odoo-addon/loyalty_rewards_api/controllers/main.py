@@ -20,6 +20,16 @@ def _json_response(data, status=200):
     )
 
 
+def _api_key_error(req):
+    """Devuelve una respuesta 401 si falta la X-API-Key correcta; None si está bien.
+    Solo servidores de confianza (frontend Rewards, plugin WP) conocen la llave."""
+    stored = req.env['ir.config_parameter'].sudo().get_param('loyalty_rewards_api.sync_api_key', '')
+    sent = req.httprequest.headers.get('X-API-Key', '')
+    if not stored or sent != stored:
+        return _json_response({'error': 'Unauthorized'}, 401)
+    return None
+
+
 def _auth_partner(req):
     auth = req.httprequest.headers.get('Authorization', '')
     if not auth.startswith('Bearer '):
@@ -187,6 +197,9 @@ class LoyaltyAPI(http.Controller):
     # ── Auth ─────────────────────────────────────────────────────────────────
     @http.route('/api/loyalty/auth', type='http', auth='none', methods=['POST'], csrf=False)
     def auth_login(self, **kw):
+        denied = _api_key_error(request)
+        if denied:
+            return denied
         try:
             body = json.loads(request.httprequest.data)
         except Exception:
@@ -396,6 +409,9 @@ class LoyaltyAPI(http.Controller):
     # ── Lookup (cashier) ─────────────────────────────────────────────────────
     @http.route('/api/loyalty/lookup', type='http', auth='none', methods=['POST'], csrf=False)
     def lookup(self, **kw):
+        denied = _api_key_error(request)
+        if denied:
+            return denied
         try:
             body = json.loads(request.httprequest.data)
         except Exception:
@@ -1010,6 +1026,9 @@ class LoyaltyAPI(http.Controller):
     # ── Self-registration (público, sin API key) ──────────────────────────────
     @http.route('/api/loyalty/self-register', type='http', auth='none', methods=['POST'], csrf=False)
     def self_register(self, **kw):
+        denied = _api_key_error(request)
+        if denied:
+            return denied
         try:
             body = json.loads(request.httprequest.data)
         except Exception:

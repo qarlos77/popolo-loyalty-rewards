@@ -1,8 +1,7 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowRight, Loader2, User, Mail, Phone, Calendar, ArrowLeft, CheckCircle, CreditCard } from 'lucide-react'
-import { odoo } from '@/lib/odoo'
+import { ArrowRight, Loader2, User, Mail, Phone, Calendar, ArrowLeft, CheckCircle, CreditCard, KeyRound } from 'lucide-react'
 import { saveSession, getSession } from '@/lib/auth'
 
 export default function RegisterPage() {
@@ -11,6 +10,9 @@ export default function RegisterPage() {
   const [loading, setLoading]   = useState(false)
   const [success, setSuccess]   = useState(false)
   const [error, setError]       = useState('')
+  const [step, setStep]         = useState<'form' | 'code'>('form')
+  const [code, setCode]         = useState('')
+  const [resendWait, setResendWait] = useState(0)
 
   const [form, setForm] = useState({
     name:       '',
@@ -27,6 +29,36 @@ export default function RegisterPage() {
     else setChecking(false)
   }, [router])
 
+  useEffect(() => {
+    if (resendWait <= 0) return
+    const t = setTimeout(() => setResendWait(w => w - 1), 1000)
+    return () => clearTimeout(t)
+  }, [resendWait])
+
+  async function postJson<T>(url: string, body: unknown): Promise<T> {
+    const res  = await fetch(url, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify(body),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data.error || `Error ${res.status}`)
+    return data as T
+  }
+
+  function buildPayload() {
+    const payload: Record<string, string> = {
+      name:       form.name.trim(),
+      last_name:  form.last_name.trim(),
+      email:      form.email.trim().toLowerCase(),
+      doc_type:   form.doc_type,
+      doc_number: form.doc_number.trim(),
+    }
+    if (form.phone.trim())      payload.phone      = form.phone.trim()
+    if (form.birth_date.trim()) payload.birth_date = form.birth_date.trim()
+    return payload
+  }
+
   function set(field: keyof typeof form) {
     return (e: React.ChangeEvent<HTMLInputElement>) =>
       setForm(prev => ({ ...prev, [field]: e.target.value }))
@@ -39,32 +71,55 @@ export default function RegisterPage() {
   ]
   const currentDocType = DOC_TYPES.find(d => d.value === form.doc_type) ?? DOC_TYPES[0]
 
+  // Paso 1: mandar el código al correo (la cuenta todavía no se crea)
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError('')
     setLoading(true)
     try {
-      const payload: Parameters<typeof odoo.selfRegister>[0] = {
-        name:       form.name.trim(),
-        last_name:  form.last_name.trim(),
-        email:      form.email.trim().toLowerCase(),
-        doc_type:   form.doc_type,
-        doc_number: form.doc_number.trim(),
-      }
-      if (form.phone.trim())      payload.phone      = form.phone.trim()
-      if (form.birth_date.trim()) payload.birth_date = form.birth_date.trim()
+      const res = await postJson<{ ok: boolean; resend_wait?: number }>('/api/register/request', buildPayload())
+      setResendWait(res.resend_wait ?? 60)
+      setCode('')
+      setStep('code')
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error de conexión')
+    } finally {
+      setLoading(false)
+    }
+  }
 
-      const res = await odoo.selfRegister(payload)
+  // Paso 2: con el código correcto se crea la cuenta
+  async function handleCodeSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (code.length !== 6) return
+    setError('')
+    setLoading(true)
+    try {
+      const res = await postJson<{ token: string; expires_at: string; partner: import('@/lib/types').Partner }>(
+        '/api/register/verify', { email: form.email.trim().toLowerCase(), code },
+      )
       saveSession({ token: res.token, expires_at: res.expires_at, partner: res.partner })
       setSuccess(true)
       setTimeout(() => router.replace('/dashboard'), 1800)
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Error de conexión'
-      if (msg.toLowerCase().includes('ya está registrado')) {
-        setError('Este correo ya tiene una cuenta. ¿Quieres iniciar sesión?')
-      } else {
-        setError(msg)
-      }
+      setError(msg.toLowerCase().includes('ya está registrado')
+        ? 'Este correo ya tiene una cuenta. ¿Quieres iniciar sesión?' : msg)
+      setCode('')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleResend() {
+    if (resendWait > 0 || loading) return
+    setError('')
+    setLoading(true)
+    try {
+      const res = await postJson<{ ok: boolean; resend_wait?: number }>('/api/register/request', buildPayload())
+      setResendWait(res.resend_wait ?? 60)
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al reenviar')
     } finally {
       setLoading(false)
     }
@@ -180,6 +235,63 @@ export default function RegisterPage() {
             </p>
           </div>
 
+          {step === 'code' ? (
+          <form onSubmit={handleCodeSubmit} className="space-y-4">
+            <p className="text-sm" style={{ color: 'var(--fg-muted)' }}>
+              Te enviamos un código de 6 dígitos a <strong style={{ color: 'var(--fg)' }}>{form.email.trim().toLowerCase()}</strong>.
+              Escríbelo aquí para terminar de crear tu cuenta. Revisa también la carpeta de spam.
+            </p>
+            <div className="neo-inset rounded-2xl flex items-center gap-3 px-4 py-3.5">
+              <KeyRound size={16} style={{ color: 'var(--fg-muted)' }} className="flex-shrink-0" />
+              <input
+                type="text"
+                value={code}
+                onChange={e => { setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setError('') }}
+                placeholder="000000"
+                className="flex-1 bg-transparent border-none outline-none text-2xl font-black tracking-[0.4em]
+                           placeholder:font-normal placeholder:opacity-30"
+                style={{ color: 'var(--fg)', caretColor: 'var(--accent)' }}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                autoFocus
+              />
+            </div>
+
+            {error && (
+              <div className="neo-inset-sm rounded-xl px-4 py-3 text-sm font-medium" style={{ color: 'var(--accent)' }}>
+                {error}
+                {error.includes('iniciar sesión') && (
+                  <button type="button" onClick={() => router.push('/')}
+                          className="block mt-1 font-bold underline text-xs" style={{ color: 'var(--accent)' }}>
+                    Ir a iniciar sesión →
+                  </button>
+                )}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={code.length !== 6 || loading}
+              className="w-full neo-btn-accent rounded-2xl py-4 flex items-center justify-center
+                         gap-2 text-white font-bold text-sm disabled:opacity-40 disabled:cursor-not-allowed">
+              {loading
+                ? <Loader2 size={18} className="animate-spin" />
+                : <><span>Confirmar y crear mi cuenta</span><ArrowRight size={16} /></>
+              }
+            </button>
+
+            <div className="flex items-center justify-between text-xs">
+              <button type="button" onClick={() => { setStep('form'); setError('') }}
+                      className="font-semibold" style={{ color: 'var(--fg-muted)' }}>
+                ← Cambiar mis datos
+              </button>
+              <button type="button" onClick={handleResend} disabled={resendWait > 0 || loading}
+                      className="font-semibold disabled:opacity-40" style={{ color: 'var(--accent)' }}>
+                {resendWait > 0 ? `Reenviar código en ${resendWait}s` : 'Reenviar código'}
+              </button>
+            </div>
+          </form>
+          ) : (
           <form onSubmit={handleSubmit} className="space-y-3">
 
             {/* Nombre + Apellido */}
@@ -361,10 +473,14 @@ export default function RegisterPage() {
                          disabled:cursor-not-allowed mt-1">
               {loading
                 ? <Loader2 size={18} className="animate-spin" />
-                : <><span>Crear mi cuenta</span><ArrowRight size={16} /></>
+                : <><span>Continuar</span><ArrowRight size={16} /></>
               }
             </button>
+            <p className="text-center text-xs" style={{ color: 'var(--fg-subtle)' }}>
+              Te enviaremos un código a tu correo para confirmarlo.
+            </p>
           </form>
+          )}
 
           {/* Login link */}
           <p className="text-center text-sm mt-7" style={{ color: 'var(--fg-muted)' }}>
