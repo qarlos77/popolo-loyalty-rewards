@@ -21,12 +21,6 @@ async function apiFetch<T>(
 }
 
 export const odoo = {
-  auth: (identifier: string, deviceHint?: string) =>
-    apiFetch<{ token: string; expires_at: string; partner: import('./types').Partner }>(
-      '/auth',
-      { method: 'POST', body: JSON.stringify({ identifier, device_hint: deviceHint }) },
-    ),
-
   otpRequest: (email: string) =>
     apiFetch<{ ok: boolean; resend_wait?: number }>(
       '/otp/request',
@@ -59,27 +53,6 @@ export const odoo = {
 
   coupons: (token: string) =>
     apiFetch<{ coupons: import('./types').Coupon[] }>('/coupons', {}, token),
-
-  selfRegister: (data: {
-    name: string
-    last_name: string
-    email: string
-    phone?: string
-    birth_date?: string
-    doc_type?: string
-    doc_number?: string
-  }) =>
-    apiFetch<{
-      success: boolean
-      token: string
-      expires_at: string
-      partner: import('./types').Partner
-      welcome_points: number
-      total_points: number
-    }>(
-      '/self-register',
-      { method: 'POST', body: JSON.stringify(data) },
-    ),
 
   redeem: (token: string, cardId: number, rewardId: number) =>
     apiFetch<{

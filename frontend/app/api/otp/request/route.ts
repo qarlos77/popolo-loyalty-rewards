@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { requestOtp } from '@/lib/otp.server'
+import { requestOtp, clientIp } from '@/lib/otp.server'
 
 // Buscar partner en Odoo para confirmar que el email está registrado
 async function lookupPartner(email: string): Promise<{ found: boolean; name?: string }> {
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  const result = await requestOtp(email.trim().toLowerCase(), partner.name)
-  if ('error' in result) return NextResponse.json(result, { status: 500 })
+  const result = await requestOtp(email.trim().toLowerCase(), partner.name, { purpose: 'login', ip: clientIp(req.headers) })
+  if ('error' in result) return NextResponse.json(result, { status: result.error.startsWith('Demasiados') ? 429 : 500 })
   return NextResponse.json(result)
 }
