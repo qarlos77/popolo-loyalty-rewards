@@ -151,7 +151,7 @@ export default function DashboardPage() {
                   Ganados
                 </p>
                 <p className="text-2xl font-black mt-1 tracking-tight" style={{ color: 'var(--fg)' }}>
-                  {totalEarned.toLocaleString('es-PE', { maximumFractionDigits: 1 })}
+                  {Math.trunc(totalEarned).toLocaleString('es-PE')}
                 </p>
                 <p className="text-xs mt-0.5" style={{ color: 'var(--fg-subtle)' }}>puntos totales</p>
               </div>
@@ -204,7 +204,7 @@ export default function DashboardPage() {
                     <p className="text-sm font-bold flex-shrink-0"
                        style={{ color: item.points >= 0 ? '#4ade80' : 'var(--accent)' }}>
                       {item.points >= 0 ? '+' : ''}
-                      {item.points.toLocaleString('es-PE', { maximumFractionDigits: 1 })}
+                      {Math.trunc(item.points).toLocaleString('es-PE')}
                     </p>
                   </div>
                 ))}

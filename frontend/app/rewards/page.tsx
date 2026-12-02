@@ -91,7 +91,7 @@ export default function RewardsPage() {
                 Tus puntos
               </p>
               <p className="text-3xl font-black tracking-tight" style={{ color: 'var(--fg)' }}>
-                {totalPoints.toLocaleString('es-PE', { maximumFractionDigits: 1 })}
+                {Math.trunc(totalPoints).toLocaleString('es-PE')}
                 <span className="text-sm font-semibold ml-1" style={{ color: 'var(--accent)' }}>pts</span>
               </p>
             </div>
@@ -113,7 +113,7 @@ export default function RewardsPage() {
                     <div className="progress-fill h-full" style={{ width: `${pct}%` }} />
                   </div>
                   <p className="text-xs mt-1.5 text-right" style={{ color: 'var(--fg-subtle)' }}>
-                    {(next.required_points - totalPoints).toLocaleString()} pts restantes
+                    {Math.ceil(next.required_points - totalPoints).toLocaleString('es-PE')} pts restantes
                   </p>
                 </div>
               )
@@ -319,7 +319,7 @@ function RewardRow({
           </button>
         ) : (
           <p className="text-xs flex-shrink-0" style={{ color: 'var(--fg-subtle)' }}>
-            {(reward.required_points - userPoints).toLocaleString()} más
+            {Math.ceil(reward.required_points - userPoints).toLocaleString('es-PE')} más
           </p>
         )}
       </div>
