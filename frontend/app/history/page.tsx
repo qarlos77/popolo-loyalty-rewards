@@ -61,7 +61,7 @@ export default function HistoryPage() {
                 </p>
               </div>
               <p className="text-2xl font-black tracking-tight" style={{ color: 'var(--fg)' }}>
-                +{earned.toLocaleString('es-PE', { maximumFractionDigits: 1 })}
+                +{Math.trunc(earned).toLocaleString('es-PE')}
               </p>
               <p className="text-xs mt-0.5" style={{ color: 'var(--fg-subtle)' }}>puntos totales</p>
             </div>
@@ -76,7 +76,7 @@ export default function HistoryPage() {
                 </p>
               </div>
               <p className="text-2xl font-black tracking-tight" style={{ color: 'var(--fg)' }}>
-                -{spent.toLocaleString('es-PE', { maximumFractionDigits: 1 })}
+                -{Math.trunc(spent).toLocaleString('es-PE')}
               </p>
               <p className="text-xs mt-0.5" style={{ color: 'var(--fg-subtle)' }}>puntos usados</p>
             </div>
@@ -138,7 +138,7 @@ export default function HistoryPage() {
                       <p className="text-sm font-bold flex-shrink-0"
                          style={{ color: item.points >= 0 ? '#4ade80' : 'var(--accent)' }}>
                         {item.points >= 0 ? '+' : ''}
-                        {item.points.toLocaleString('es-PE', { maximumFractionDigits: 1 })}
+                        {Math.trunc(item.points).toLocaleString('es-PE')}
                       </p>
                     </div>
                   </div>

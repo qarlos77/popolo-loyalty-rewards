@@ -223,6 +223,20 @@ patch(ControlButtons.prototype, {
 });
 
 patch(PosOrder.prototype, {
+    // Puntos ENTEROS en caja, redondeados hacia abajo (Carlos 2026-12-02):
+    // S/35 = 3 puntos, igual que en la web (sync-order usa int()).
+    pointsForPrograms(programs) {
+        const result = super.pointsForPrograms(...arguments);
+        for (const program of programs) {
+            if (program.program_type === "loyalty" && result[program.id]) {
+                result[program.id] = result[program.id].map((p) => ({
+                    ...p,
+                    points: Math.floor((p.points || 0) + 1e-9),
+                }));
+            }
+        }
+        return result;
+    },
     getLoyaltyPoints() {
         const stats = super.getLoyaltyPoints(...arguments);
         return stats.map((stat) => ({

@@ -72,7 +72,7 @@ export default function LoyaltyCard({
           </p>
           <p className="text-5xl font-black tracking-tight leading-none"
              style={{ color: 'var(--fg)' }}>
-            {totalPoints.toLocaleString('es-PE', { maximumFractionDigits: 1 })}
+            {Math.trunc(totalPoints).toLocaleString('es-PE')}
             <span className="text-xl font-semibold ml-2" style={{ color: 'var(--accent)' }}>pts</span>
           </p>
         </div>
