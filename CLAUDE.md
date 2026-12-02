@@ -1,34 +1,45 @@
-# Popolo Loyalty — Contexto del proyecto
+# Popolo Loyalty (Popolo Rewards) — Contexto del proyecto
 
 ## Reglas de trabajo
-- **NO ejecutes nada hasta que el usuario diga "plomo"** — siempre mostrá los cambios propuestos primero.
-- Todos los cambios: desplegar en Odoo/WP, testear vos mismo, esperar confirmación del usuario, luego push a git.
-- **No pushees a git hasta que el usuario lo verifique y lo autorice.**
+- **NO ejecutes nada hasta que Carlos diga "plomo"** (o "aplica"/"si") — siempre mostrá los cambios propuestos primero.
+- Dev primero: probar en el Lenovo, testear vos mismo, esperar confirmación, luego push a git.
+- **No pushees a git hasta que Carlos lo verifique y lo autorice.** Ramas, nunca directo en main.
+- Datos de prueba: limpiarlos solos al terminar.
 
-## Infraestructura
+## Las 3 piezas
+| Pieza | Carpeta | Qué es |
+|---|---|---|
+| Addon Odoo | `odoo-addon/loyalty_rewards_api/` | API `/api/loyalty/*` (controlador `controllers/main.py`) + ajuste POS (`models/pos_order.py`: el POS no crea tarjetas solo, inscripción manual) |
+| Plugin WordPress | `wordpress-plugin/` (`popolo-loyalty-sync`) | Campos de checkout, banner de puntos, registro, sync de pedidos, puente de cupones |
+| Frontend | `frontend/` (Next.js 14) | rewards.popolopizza.com: login y registro con código por correo, panel de puntos |
 
-| Recurso | Valor |
-|---|---|
-| Servidor WP | `ubuntu@54.149.27.19` |
-| Clave SSH | `~/.ssh/popolopizza` |
-| Plugin WP | `/var/www/html/popolopizza.com/wp-content/plugins/popolo-loyalty-sync/` |
-| Base de datos Odoo | `PopoloLoyalty` |
-| Módulo Odoo | `loyalty_rewards_api` |
-| My Account | `https://popolopizza.com/my-account/` (page ID 13) |
-| Checkout | `https://popolopizza.com/checkout/` (page ID 12) |
+## Dónde corre (actualizado 2026-12-02)
+Todo en el EC2 de Odoo `ubuntu@35.155.38.174` (el servidor viejo de WP 54.149.27.19 está APAGADO; no usar scp manual ni la clave `popolopizza`).
 
-## Plugin WordPress — `popolo-loyalty-sync`
+| Pieza | Producción | Versión |
+|---|---|---|
+| Addon Odoo | checkout `/home/ubuntu/popolo-loyalty-rewards`, rama **`prod/rewards-en-produccion`** (symlink desde `/opt/odoo/custom-addons`) | detrás de `main` a propósito: "cupones por sede" (`/coupon-validate`, `/coupon-consume`) sigue SIN activar por decisión de Carlos (07-19) |
+| Frontend | mismo checkout, Docker compose project `loyalty-rewards` (contenedor `loyalty-rewards-frontend-1`, 127.0.0.1:3010, nginx vhost `rewards`). `.env` con secretos (600, gitignored) | idem |
+| Plugin WP | worktree `/home/ubuntu/popolo-loyalty-rewards-main` en rama **`main`**; el symlink `wp-content/plugins/popolo-loyalty-sync` apunta a su `wordpress-plugin/` y está montado `:ro` en el contenedor `wordpress-wordpress-popolo-1` | 1.9.0 |
 
-- **Versión actual:** `1.3.5`
-- **Archivos clave (locales):**
-  - `wordpress-plugin/popolo-loyalty-sync.php` — entrada del plugin, define `POPOLO_LOYALTY_VERSION`
-  - `wordpress-plugin/includes/class-checkout.php` — campos adicionales de checkout, registro My Account, scripts
-  - `wordpress-plugin/includes/birthday-picker.js` — máscara DD/MM/AAAA para el campo fecha de nacimiento
-  - `wordpress-plugin/includes/class-api-client.php` — cliente HTTP hacia Odoo
-  - `wordpress-plugin/includes/class-order-sync.php` — sincronización de pedidos completados
+Mientras el addon de prod no tenga los endpoints de cupones, el plugin 1.9.0 recibe 404 y el cupón simplemente no valida (inofensivo).
+
+### Deploy
+- **Plugin WP:** commit+push a `main` → `cd /home/ubuntu/popolo-loyalty-rewards-main && git pull` → purgar caché nginx (`sudo find /var/cache/nginx/wp -type f -delete`). Subir `POPOLO_LOYALTY_VERSION` para invalidar caché del navegador.
+- **Addon Odoo:** pull en `/home/ubuntu/popolo-loyalty-rewards` (rama prod) → `-u loyalty_rewards_api` (ver CLAUDE.md de `/opt/odoo-dev`).
+- **Frontend:** pull en el mismo checkout → `docker compose build` + `up -d` (project `loyalty-rewards`). Imagen anterior etiquetada para volver atrás (ej. `loyalty-rewards-frontend:pre-2026-12-01`).
+
+## Dev (Lenovo)
+- Este repo vive en `/opt/odoo-dev/popolo-loyalty-rewards`, montado en Odoo dev como `/mnt/loyalty-addon`.
+- En Odoo dev, `loyalty_rewards_api.wc_url` y `loyalty_rewards_api.wp_webhook_url` apuntan a un receptor falso `http://127.0.0.1:18099` (antes apuntaban a PRODUCCIÓN). No devolverlos sin que Carlos lo pida.
+- Correos de dev: Mailpit http://127.0.0.1:8025.
+
+## Seguridad de la API (desde 2026-12-01)
+- `/auth`, `/lookup` y `/self-register` exigen la cabecera `X-API-Key` = `loyalty_rewards_api.sync_api_key` (lo envía el servidor del frontend, nunca el navegador).
+- El registro pide un código por correo (`frontend/lib/otp.server.ts`): límites por IP y por correo. Motivo: 910 cuentas falsas creadas por robots (Tor) en nov-2026.
+- El plugin WP usa `/points-by-email`, `/sync-order`, `/wc-register` (+ cupones en 1.9.0), siempre con la llave.
 
 ## Campos adicionales de checkout (WC Blocks)
-
 Registrados en `class-checkout.php::register_block_fields()` en la ubicación `contact`:
 
 | ID | Tipo | Label |
@@ -37,52 +48,15 @@ Registrados en `class-checkout.php::register_block_fields()` en la ubicación `c
 | `popolo-loyalty/doc-number` | text | Número de documento |
 | `popolo-loyalty/birth-date` | text | Fecha de nacimiento |
 
-El campo `birth-date` tiene `attributes => ['autocomplete' => 'bday', 'data-popolo-birth' => '1']`.  
-El atributo `data-popolo-birth` pasa el filtro de WC Blocks (`strpos($key, 'data-') === 0`) y llega al DOM.
+`birth-date` tiene `attributes => ['autocomplete' => 'bday', 'data-popolo-birth' => '1']` (los `data-*` pasan el filtro de WC Blocks y llegan al DOM).
+También hay checkbox "Deseo factura" con RUC/Razón Social.
 
 ## Máscara de fecha (`birthday-picker.js`)
+- Selectores: `[data-popolo-birth]` (checkout de bloques) y `#reg_birth_date` (My Account)
+- `nativeSetter + dispatchEvent('input')` para inputs controlados por React; flag `busy` evita bucles
+- `MutationObserver` + `setInterval` (500 ms, 30 ticks) para esperar a React
+- **No poner `placeholder` en el campo del checkout** — se superpone con la etiqueta flotante de WC Blocks
+- Formato: el usuario escribe `DD/MM/AAAA`; meta del pedido `YYYY-MM-DD` (`normalize_date()`); Odoo `res.partner.x_birth_date`
 
-- Selector primario: `[data-popolo-birth]` (block checkout)
-- Selector secundario: `#reg_birth_date` (formulario My Account)
-- Usa `nativeSetter + dispatchEvent('input')` para actualizar inputs React-controlled
-- `busy` flag evita bucle infinito al re-disparar el evento
-- `MutationObserver` + `setInterval` (500ms, 30 ticks) para inicializar cuando React termina de renderizar
-- **No poner `placeholder` en el campo del block checkout** — WC Blocks ya tiene floating label "Fecha de nacimiento" que se superpone
-
-## CSS aplicado (en `birthday-picker.js`)
-
-```css
-#reg_birth_date::placeholder, [data-popolo-birth]::placeholder { color: #b0b0b0; }
-.wc-blocks-components-select .wc-blocks-components-select__label { color: #767676; }
-```
-
-El segundo rule iguala el color del label "Tipo de documento" con el gris claro de los demás campos.
-
-## Formato de fecha
-
-- Input del usuario: `DD/MM/AAAA`
-- Almacenado en WP order meta: `YYYY-MM-DD` (convertido por `normalize_date()`)
-- Almacenado en Odoo: campo `x_birth_date` en `res.partner`
-
-## Módulo Odoo — `loyalty_rewards_api`
-
-- Ruta: `odoo-addon/loyalty_rewards_api/`
-- Controlador: `controllers/main.py`
-- Endpoint principal recibe pedidos de WC y acumula puntos al partner
-
-## Tareas pendientes (esperando "plomo")
-
-1. **Mensaje en página de carrito:** "Con esta compra acumularías XX puntos ¡más bonos de bienvenida! Regístrate en Popolo Rewards en la siguiente pantalla"
-2. **Texto del bloque checkout "crear cuenta":** cambiar a "Regístrate y únete a Popolo Rewards para ganar cupones y beneficios"
-
-## Cómo deployar cambios al servidor WP
-
-```bash
-scp -i ~/.ssh/popolopizza archivo.php ubuntu@54.149.27.19:/tmp/
-ssh -i ~/.ssh/popolopizza ubuntu@54.149.27.19 "
-  sudo cp /tmp/archivo.php /var/www/html/popolopizza.com/wp-content/plugins/popolo-loyalty-sync/includes/archivo.php
-  sudo chown www-data:www-data ...
-"
-```
-
-Siempre bumpeá `POPOLO_LOYALTY_VERSION` en `popolo-loyalty-sync.php` para invalidar caché del browser.
+## Pendiente de julio (verificar si sigue vigente)
+- Mensaje en el carrito: "Con esta compra acumularías XX puntos ¡más bonos de bienvenida!…" (el banner de puntos ya existe en el checkout; el del carrito no está confirmado).
