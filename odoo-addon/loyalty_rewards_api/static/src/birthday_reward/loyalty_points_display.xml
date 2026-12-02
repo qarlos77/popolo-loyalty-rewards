@@ -12,9 +12,13 @@
        t-inherit-mode="extension">
         <xpath expr="//t[@t-as='_loyaltyStat']/div" position="replace">
             <t t-if="_loyaltyStat.isVirtual">
-                <div class="d-flex justify-content-between px-2 py-2 bg-view">
+                <!-- w-100 + align-items-center: con el pedido vacío el bloque
+                     quedaba encogido y título/aviso salían pegados y
+                     desalineados. Solo se muestra si el pedido tiene productos. -->
+                <div t-if="pos.getOrder()?.lines?.length"
+                     class="d-flex w-100 align-items-center justify-content-between gap-3 px-2 py-2 bg-view">
                     <div t-esc="_loyaltyStat.points.name" class="loyalty-points-title fs-4 fw-bolder"/>
-                    <div class="fw-bold fst-italic text-warning">No inscrito en el programa</div>
+                    <div class="fw-semibold text-warning text-end">No inscrito en el programa</div>
                 </div>
             </t>
             <t t-else="">
