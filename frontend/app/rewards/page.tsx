@@ -1,13 +1,14 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Loader2, ChevronRight, Lock, Tag, Copy, Check } from 'lucide-react'
+import { Loader2, ChevronRight, Lock, Tag, Copy, Check, Gift } from 'lucide-react'
 import { odoo } from '@/lib/odoo'
 import { getSession } from '@/lib/auth'
 import BottomNav from '@/components/BottomNav'
 import PageShell from '@/components/PageShell'
 import RedeemModal from '@/components/RedeemModal'
-import type { Reward, MeResponse, Coupon } from '@/lib/types'
+import PremioModal from '@/components/PremioModal'
+import type { Reward, MeResponse, Coupon, Premio } from '@/lib/types'
 
 export default function RewardsPage() {
   const router = useRouter()
@@ -17,6 +18,7 @@ export default function RewardsPage() {
   const [loading, setLoading] = useState(true)
   const [selected, setSelected] = useState<Reward | null>(null)
   const [totalPoints, setTotalPoints] = useState(0)
+  const [premios, setPremios] = useState<Premio[]>([])
 
   useEffect(() => {
     const session = getSession()
@@ -25,8 +27,10 @@ export default function RewardsPage() {
       odoo.rewards(session.token),
       odoo.me(session.token),
       odoo.coupons(session.token),
+      odoo.premios(session.token).catch(() => ({ premios: [] as Premio[] })),
     ])
-      .then(([r, m, c]) => {
+      .then(([r, m, c, p]) => {
+        setPremios(p.premios)
         setData(r)
         setMe(m)
         setTotalPoints(r.total_points)
@@ -73,6 +77,11 @@ export default function RewardsPage() {
 
         <div className="max-w-3xl mx-auto px-4 md:px-5 space-y-6">
 
+          {/* ── Premios web pendientes de usar ── */}
+          {premios.filter(p => p.state === 'pending' && p.url).map(p => (
+            <PremioPendiente key={p.id} premio={p} />
+          ))}
+
           {/* Points summary */}
           <div className="neo rounded-2.5xl p-5">
             <div className="flex items-baseline justify-between mb-4">
@@ -81,7 +90,7 @@ export default function RewardsPage() {
                 Tus puntos
               </p>
               <p className="text-3xl font-black tracking-tight" style={{ color: 'var(--fg)' }}>
-                {totalPoints.toLocaleString('es-PE', { maximumFractionDigits: 0 })}
+                {totalPoints.toLocaleString('es-PE', { maximumFractionDigits: 1 })}
                 <span className="text-sm font-semibold ml-1" style={{ color: 'var(--accent)' }}>pts</span>
               </p>
             </div>
@@ -176,7 +185,15 @@ export default function RewardsPage() {
         </div>
       </div>
 
-      {selected && primaryCard && (
+      {selected && selected.web_only && (
+        <PremioModal
+          reward={selected}
+          onClose={() => setSelected(null)}
+          onRedeemed={pts => setTotalPoints(pts)}
+        />
+      )}
+
+      {selected && !selected.web_only && primaryCard && (
         <RedeemModal
           reward={selected}
           cardId={primaryCard.id}
@@ -308,6 +325,35 @@ function RewardRow({
           <div className="progress-fill h-full" style={{ width: `${pct}%` }} />
         </div>
       </div>
+    </div>
+  )
+}
+
+/* ── Premio web pendiente ────────────────────────────────────────────────── */
+function PremioPendiente({ premio }: { premio: Premio }) {
+  const vence = premio.expires_at
+    ? new Date(premio.expires_at.endsWith('Z') ? premio.expires_at : premio.expires_at + 'Z')
+        .toLocaleDateString('es-PE', { day: 'numeric', month: 'long' })
+    : null
+  return (
+    <div className="neo rounded-2.5xl p-5" style={{ outline: '2px solid var(--accent)' }}>
+      <div className="flex items-start gap-3">
+        <div className="w-11 h-11 rounded-xl neo-inset-sm flex items-center justify-center flex-shrink-0">
+          <Gift size={18} style={{ color: 'var(--accent)' }} />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-bold" style={{ color: 'var(--fg)' }}>Tienes un premio pendiente</p>
+          <p className="text-xs mt-0.5" style={{ color: 'var(--fg-muted)' }}>
+            {premio.product_name.replace(/^Premio: /, '')}
+            {vence && <> · úsalo hasta el {vence}</>}
+          </p>
+        </div>
+      </div>
+      <a href={premio.url!}
+         className="mt-4 w-full neo-btn-accent rounded-2xl py-3.5 text-white font-bold text-sm
+                    flex items-center justify-center gap-1">
+        Usar ahora <ChevronRight size={15} />
+      </a>
     </div>
   )
 }
