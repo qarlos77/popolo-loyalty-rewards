@@ -8,6 +8,7 @@ import BottomNav from '@/components/BottomNav'
 import PageShell from '@/components/PageShell'
 import RedeemModal from '@/components/RedeemModal'
 import PremioModal from '@/components/PremioModal'
+import { PROGRAMA } from '@/lib/programa'
 import type { Reward, MeResponse, Coupon, Premio } from '@/lib/types'
 
 export default function RewardsPage() {
@@ -94,6 +95,9 @@ export default function RewardsPage() {
                 <span className="text-sm font-semibold ml-1" style={{ color: 'var(--accent)' }}>pts</span>
               </p>
             </div>
+            <p className="text-xs -mt-2 mb-4" style={{ color: 'var(--fg-subtle)' }}>
+              Ganas 1 punto por cada S/ {PROGRAMA.solesPorPunto} de compra
+            </p>
 
             {locked.length > 0 && (() => {
               const next = locked[0]
