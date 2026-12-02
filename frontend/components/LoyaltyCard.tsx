@@ -72,7 +72,7 @@ export default function LoyaltyCard({
           </p>
           <p className="text-5xl font-black tracking-tight leading-none"
              style={{ color: 'var(--fg)' }}>
-            {totalPoints.toLocaleString('es-PE', { maximumFractionDigits: 0 })}
+            {totalPoints.toLocaleString('es-PE', { maximumFractionDigits: 1 })}
             <span className="text-xl font-semibold ml-2" style={{ color: 'var(--accent)' }}>pts</span>
           </p>
         </div>
@@ -83,7 +83,7 @@ export default function LoyaltyCard({
             <p className="text-xs" style={{ color: 'var(--fg-muted)' }}>
               {nextRewardName
                 ? `Hacia: ${nextRewardName}`
-                : 'Sin premios configurados'}
+                : totalPoints > 0 ? '¡Ya alcanzas un premio!' : 'Sigue sumando puntos'}
             </p>
             <p className="text-xs font-bold" style={{ color: 'var(--accent)' }}>
               {nextRewardPts ? `${pct}%` : ''}
@@ -110,7 +110,7 @@ export default function LoyaltyCard({
             Código de identificación
           </p>
           <p className="text-xs mt-1 leading-relaxed" style={{ color: 'var(--fg-muted)' }}>
-            Muéstraselo al cajero para acumular o canjear puntos
+            Muéstraselo al cajero para acumular puntos
           </p>
           {partner.vat && (
             <p className="text-xs mt-2 font-mono" style={{ color: 'var(--fg-subtle)' }}>

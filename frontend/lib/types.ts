@@ -23,6 +23,25 @@ export interface Reward {
   reward_type: string
   affordable: boolean
   discount: number | null
+  web_only?: boolean
+}
+
+export interface PremioOptions {
+  products: { id: number; name: string; image: string | null }[]
+  sedes: { key: string; name: string }[]
+  default_sede: string | null
+  days: number
+}
+
+export interface Premio {
+  id: number
+  code: string
+  state: 'pending' | 'confirmed' | 'expired' | 'cancelled'
+  product_name: string
+  sede: string
+  expires_at: string | null
+  redeemed_at: string | null
+  url: string | null
 }
 
 export interface HistoryItem {

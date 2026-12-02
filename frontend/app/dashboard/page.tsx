@@ -1,19 +1,20 @@
 'use client'
 import { useEffect, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { Loader2, RefreshCw, TrendingUp, Gift } from 'lucide-react'
+import { Loader2, RefreshCw, TrendingUp, Gift, ChevronRight } from 'lucide-react'
 import { odoo } from '@/lib/odoo'
 import { getSession, clearSession } from '@/lib/auth'
 import LoyaltyCard from '@/components/LoyaltyCard'
 import BottomNav from '@/components/BottomNav'
 import PageShell from '@/components/PageShell'
-import type { MeResponse, HistoryItem, Reward, BirthdayInfo } from '@/lib/types'
+import type { MeResponse, HistoryItem, Reward, BirthdayInfo, Premio } from '@/lib/types'
 
 export default function DashboardPage() {
   const router = useRouter()
   const [data,    setData]    = useState<MeResponse | null>(null)
   const [history, setHistory] = useState<HistoryItem[]>([])
   const [rewards, setRewards] = useState<Reward[]>([])
+  const [premios, setPremios] = useState<Premio[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
 
@@ -28,6 +29,7 @@ export default function DashboardPage() {
         odoo.history(token, 5),
         odoo.rewards(token),
       ])
+      odoo.premios(token).then(p => setPremios(p.premios)).catch(() => {})
       setData(me)
       setHistory(hist.history)
       setRewards(rwd.rewards)
@@ -66,6 +68,8 @@ export default function DashboardPage() {
   const nextReward  = rewards.find(r => r.required_points > data.total_points)
   const totalEarned = history.filter(h => h.type === 'earned').reduce((s, h) => s + h.points, 0)
   const bday        = data.birthday
+  const pendiente   = premios.find(p => p.state === 'pending' && p.url)
+  const canjeable   = rewards.find(r => r.web_only && r.affordable)
 
   return (
     <PageShell>
@@ -98,6 +102,30 @@ export default function DashboardPage() {
           </button>
         </div>
 
+        {/* Premio web: pendiente de usar, o ya alcanzable */}
+        {(pendiente || canjeable) && (
+          <div className="max-w-3xl mx-auto px-4 md:px-5 mb-4">
+            <a href={pendiente ? pendiente.url! : '/rewards'}
+               className="neo rounded-2xl p-4 flex items-center gap-3"
+               style={{ outline: '2px solid var(--accent)' }}>
+              <div className="w-10 h-10 rounded-xl neo-inset-sm flex items-center justify-center flex-shrink-0">
+                <Gift size={18} style={{ color: 'var(--accent)' }} />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-bold" style={{ color: 'var(--fg)' }}>
+                  {pendiente ? 'Tienes un premio pendiente' : '¡Ya puedes canjear tu premio!'}
+                </p>
+                <p className="text-xs truncate" style={{ color: 'var(--fg-muted)' }}>
+                  {pendiente ? pendiente.product_name.replace(/^Premio: /, '') : canjeable!.name}
+                </p>
+              </div>
+              <span className="text-xs font-bold flex items-center flex-shrink-0" style={{ color: 'var(--accent)' }}>
+                {pendiente ? 'Usar ahora' : 'Canjear'} <ChevronRight size={14} />
+              </span>
+            </a>
+          </div>
+        )}
+
         {/* 2-col on desktop */}
         <div className="max-w-3xl mx-auto md:grid md:grid-cols-2 md:gap-5 md:items-start px-0 md:px-5">
 
@@ -123,7 +151,7 @@ export default function DashboardPage() {
                   Ganados
                 </p>
                 <p className="text-2xl font-black mt-1 tracking-tight" style={{ color: 'var(--fg)' }}>
-                  {totalEarned.toLocaleString('es-PE', { maximumFractionDigits: 0 })}
+                  {totalEarned.toLocaleString('es-PE', { maximumFractionDigits: 1 })}
                 </p>
                 <p className="text-xs mt-0.5" style={{ color: 'var(--fg-subtle)' }}>puntos totales</p>
               </div>
@@ -176,7 +204,7 @@ export default function DashboardPage() {
                     <p className="text-sm font-bold flex-shrink-0"
                        style={{ color: item.points >= 0 ? '#4ade80' : 'var(--accent)' }}>
                       {item.points >= 0 ? '+' : ''}
-                      {item.points.toLocaleString('es-PE', { maximumFractionDigits: 0 })}
+                      {item.points.toLocaleString('es-PE', { maximumFractionDigits: 1 })}
                     </p>
                   </div>
                 ))}

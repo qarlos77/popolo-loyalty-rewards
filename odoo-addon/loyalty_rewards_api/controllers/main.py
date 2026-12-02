@@ -61,6 +61,7 @@ def _reward_to_dict(reward, card_points):
         'reward_type': reward.reward_type,
         'affordable': card_points >= reward.required_points,
         'discount': reward.discount if reward.reward_type == 'discount' else None,
+        'web_only': bool(reward.popolo_web_only),
     }
 
 
@@ -282,7 +283,7 @@ class LoyaltyAPI(http.Controller):
         card_pts = {c.program_id.id: c.points for c in cards}
         rewards  = request.env['loyalty.reward'].sudo().search([
             ('program_id', 'in', cards.mapped('program_id').ids),
-            ('reward_type', 'in', ['free_product', 'discount', 'gift_card']),
+            ('reward_type', 'in', ['product', 'discount', 'gift_card']),
         ], order='required_points asc')
 
         return _json_response({
@@ -350,6 +351,9 @@ class LoyaltyAPI(http.Controller):
             return _json_response({'error': 'Card not found'}, 404)
         if not reward.exists():
             return _json_response({'error': 'Reward not found'}, 404)
+        if reward.popolo_web_only:
+            # Premio solo web: no hay código para caja (ver /premio-redeem)
+            return _json_response({'error': 'Este premio se canjea en la tienda web'}, 400)
         if card.points < reward.required_points:
             return _json_response({'error': 'Insufficient points'}, 400)
 
@@ -1146,6 +1150,210 @@ class LoyaltyAPI(http.Controller):
             'partner_name': card.partner_id.name,
             'code':         card.code,
         })
+
+    # ── Premio web (Rewards → cupón PREMIO-… de un solo uso en WooCommerce) ─
+    # Decisión de Carlos 2026-12-02: el premio de 30 puntos se canjea SOLO
+    # por la web, para que nadie en caja pueda usar puntos ajenos. El cliente
+    # elige pizza y sede en Rewards; se le descuentan los puntos y recibe un
+    # enlace a la sede que mete la pizza al carrito con el cupón aplicado.
+    # El cupón vale una vez, solo con el correo del titular y solo para esa
+    # pizza; si vence sin usarse, el cron devuelve los puntos.
+
+    def _premio_sedes(self):
+        icp = request.env['ir.config_parameter'].sudo()
+        try:
+            sedes = json.loads(icp.get_param('loyalty_rewards_api.premio_sedes', '[]') or '[]')
+        except Exception:
+            sedes = []
+        return [s for s in sedes if s.get('key') and s.get('url')]
+
+    def _premio_url(self, txn):
+        sede = next((s for s in self._premio_sedes() if s['key'] == txn.sede), None)
+        if not sede:
+            return None
+        return f"{sede['url'].rstrip('/')}/?popolo_premio={txn.confirmation_code}"
+
+    def _premio_default_sede(self, partner, sedes):
+        """La sede del último pedido web del cliente (source woocommerce-<sede>)."""
+        log = request.env['loyalty.sync.log'].sudo().search([
+            ('partner_id', '=', partner.id), ('source', '=like', 'woocommerce-%'),
+        ], order='id desc', limit=1)
+        key = log.source.split('-', 1)[1] if log else ''
+        keys = [s['key'] for s in sedes]
+        return key if key in keys else (keys[0] if keys else None)
+
+    def _premio_txn_dict(self, txn):
+        return {
+            'id':           txn.id,
+            'code':         txn.confirmation_code,
+            'state':        txn.state,
+            'product_name': txn.product_id.name if txn.product_id else '',
+            'sede':         txn.sede,
+            'expires_at':   txn.lock_expires.isoformat() if txn.lock_expires else None,
+            'redeemed_at':  txn.redeemed_at.isoformat() if txn.redeemed_at else None,
+            'url':          self._premio_url(txn) if txn.state == 'pending' else None,
+        }
+
+    @http.route('/api/loyalty/premio-options', type='http', auth='none', methods=['GET'], csrf=False)
+    def premio_options(self, **kw):
+        """Pizzas y sedes para elegir el premio (con fotos chicas en base64)."""
+        token, partner = _auth_partner(request)
+        if not partner:
+            return _json_response({'error': 'Unauthorized'}, 401)
+        reward_id = int(request.httprequest.args.get('reward_id', 0) or 0)
+        reward = request.env['loyalty.reward'].sudo().browse(reward_id)
+        if not reward.exists() or not reward.popolo_web_only:
+            return _json_response({'error': 'Reward not found'}, 404)
+        products = []
+        for p in reward.reward_product_ids.filtered('active'):
+            img = p.image_256
+            products.append({
+                'id':    p.id,
+                'name':  p.name,
+                'image': f"data:image/png;base64,{img.decode() if isinstance(img, bytes) else img}" if img else None,
+            })
+        sedes = self._premio_sedes()
+        return _json_response({
+            'products':     products,
+            'sedes':        [{'key': s['key'], 'name': s.get('name') or s['key']} for s in sedes],
+            'default_sede': self._premio_default_sede(partner, sedes),
+            'days':         int(request.env['ir.config_parameter'].sudo().get_param(
+                'loyalty_rewards_api.premio_days', '15') or 15),
+        })
+
+    @http.route('/api/loyalty/premio-redeem', type='http', auth='none', methods=['POST'], csrf=False)
+    def premio_redeem(self, **kw):
+        token, partner = _auth_partner(request)
+        if not partner:
+            return _json_response({'error': 'Unauthorized'}, 401)
+        try:
+            body = json.loads(request.httprequest.data)
+        except Exception:
+            return _json_response({'error': 'Invalid JSON'}, 400)
+
+        env    = request.env
+        reward = env['loyalty.reward'].sudo().browse(int(body.get('reward_id') or 0))
+        if not reward.exists() or not reward.popolo_web_only:
+            return _json_response({'error': 'Premio no encontrado'}, 404)
+        product = env['product.product'].sudo().browse(int(body.get('product_id') or 0))
+        if not product.exists() or product not in reward.reward_product_ids:
+            return _json_response({'error': 'Esa pizza no es parte del premio'}, 400)
+        sede = str(body.get('sede') or '')
+        if sede not in [s['key'] for s in self._premio_sedes()]:
+            return _json_response({'error': 'Sede no válida'}, 400)
+        if not partner.email:
+            return _json_response({'error': 'Tu cuenta no tiene correo'}, 400)
+
+        card = env['loyalty.card'].sudo().search([
+            ('partner_id', '=', partner.id), ('program_id', '=', reward.program_id.id),
+        ], limit=1)
+        if not card:
+            return _json_response({'error': 'Sin tarjeta de puntos'}, 404)
+
+        # Descuento ATÓMICO: dos clics seguidos no pueden gastar dos veces
+        cost = reward.required_points
+        env.cr.execute(
+            "UPDATE loyalty_card SET points = points - %s "
+            "WHERE id = %s AND points >= %s RETURNING points",
+            (cost, card.id, cost),
+        )
+        row = env.cr.fetchone()
+        card.invalidate_recordset(['points'])
+        if not row:
+            return _json_response({'error': 'No te alcanzan los puntos'}, 400)
+
+        days = int(env['ir.config_parameter'].sudo().get_param(
+            'loyalty_rewards_api.premio_days', '15') or 15)
+        txn = env['loyalty.transaction'].sudo().create_web_redemption(
+            card, reward, product, sede, days)
+        return _json_response({
+            'success':          True,
+            'points_remaining': row[0],
+            'premio':           self._premio_txn_dict(txn),
+        })
+
+    @http.route('/api/loyalty/premios', type='http', auth='none', methods=['GET'], csrf=False)
+    def premios(self, **kw):
+        """Premios web del cliente: pendientes (con enlace) y los últimos usados."""
+        token, partner = _auth_partner(request)
+        if not partner:
+            return _json_response({'error': 'Unauthorized'}, 401)
+        Txn = request.env['loyalty.transaction'].sudo()
+        pending = Txn.search([('partner_id', '=', partner.id), ('channel', '=', 'web'),
+                              ('state', '=', 'pending')], order='date asc')
+        used = Txn.search([('partner_id', '=', partner.id), ('channel', '=', 'web'),
+                           ('state', '=', 'confirmed')], order='redeemed_at desc', limit=5)
+        return _json_response({'premios': [self._premio_txn_dict(t) for t in pending + used]})
+
+    def _find_web_premio(self, code):
+        return request.env['loyalty.transaction'].sudo().search([
+            ('confirmation_code', '=', code), ('channel', '=', 'web'),
+        ], limit=1)
+
+    @http.route('/api/loyalty/premio-validate', type='http', auth='none', methods=['POST'], csrf=False)
+    def premio_validate(self, **kw):
+        denied = _api_key_error(request)
+        if denied:
+            return denied
+        try:
+            body = json.loads(request.httprequest.data)
+        except Exception:
+            return _json_response({'error': 'Invalid JSON'}, 400)
+        code = (body.get('code') or '').strip().upper()
+        txn = self._find_web_premio(code) if code else None
+        if not txn:
+            return _json_response({'valid': False, 'reason': 'not_found'})
+        if txn.state != 'pending':
+            return _json_response({'valid': False, 'reason': 'used' if txn.state == 'confirmed' else txn.state})
+        if txn.lock_expires and txn.lock_expires < fields.Datetime.now():
+            return _json_response({'valid': False, 'reason': 'expired'})
+        return _json_response({
+            'valid':         True,
+            'code':          txn.confirmation_code,
+            'partner_email': txn.partner_id.email or '',
+            'partner_name':  txn.partner_id.name,
+            'sku':           txn.product_id.default_code or '',
+            'product_name':  txn.product_id.name,
+            'sede':          txn.sede,
+            'expires_at':    txn.lock_expires.isoformat() if txn.lock_expires else None,
+        })
+
+    @http.route('/api/loyalty/premio-consume', type='http', auth='none', methods=['POST'], csrf=False)
+    def premio_consume(self, **kw):
+        denied = _api_key_error(request)
+        if denied:
+            return denied
+        try:
+            body = json.loads(request.httprequest.data)
+        except Exception:
+            return _json_response({'error': 'Invalid JSON'}, 400)
+        code     = (body.get('code') or '').strip().upper()
+        order_id = str(body.get('order_id', '')).strip()
+        source   = str(body.get('source', 'woocommerce')).strip()
+        txn = self._find_web_premio(code) if code else None
+        if not txn:
+            return _json_response({'success': False, 'reason': 'not_found'}, 404)
+        # ATÓMICO: un mismo cupón no se puede usar en dos pedidos
+        request.env.cr.execute(
+            "UPDATE loyalty_transaction SET state = 'confirmed', redeemed_at = now() at time zone 'UTC', "
+            "wc_order_ref = %s WHERE id = %s AND state = 'pending' RETURNING id",
+            (f'{source} #{order_id}', txn.id),
+        )
+        if not request.env.cr.fetchone():
+            return _json_response({'success': False, 'already_used': True}, 409)
+        txn.invalidate_recordset()
+        try:
+            request.env['loyalty.sync.log'].sudo().create({
+                'external_order_id': f'WC-PREMIO-{code}',
+                'source':            'wc_coupon',
+                'email':             txn.partner_id.email or '',
+                'partner_id':        txn.partner_id.id,
+                'state':             'synced',
+                'message':           f'Premio {code} ({txn.product_id.name}) usado — pedido {source} #{order_id}.',
+            })
+        except Exception:
+            pass
+        return _json_response({'success': True, 'partner_name': txn.partner_id.name, 'code': code})
 
     # ── Self-registration (público, sin API key) ──────────────────────────────
     @http.route('/api/loyalty/self-register', type='http', auth='none', methods=['POST'], csrf=False)

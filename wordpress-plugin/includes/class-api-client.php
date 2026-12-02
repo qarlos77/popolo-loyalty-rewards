@@ -121,6 +121,36 @@ class Popolo_API_Client {
     }
 
     /**
+     * Premio web (cupón PREMIO-…): validar y consumir en Odoo.
+     * Ver class-premio.php.
+     */
+    public function validate_premio(string $code): array {
+        return $this->post_json('/api/loyalty/premio-validate', ['code' => $code], 8)
+            ?? ['valid' => false];
+    }
+
+    public function consume_premio(string $code, string $order_id, string $source): array {
+        return $this->post_json('/api/loyalty/premio-consume', [
+            'code' => $code, 'order_id' => $order_id, 'source' => $source,
+        ], 10) ?? ['success' => false];
+    }
+
+    private function post_json(string $path, array $payload, int $timeout): ?array {
+        $response = wp_remote_post($this->base_url . $path, [
+            'timeout' => $timeout,
+            'headers' => [
+                'Content-Type' => 'application/json',
+                'X-API-Key'    => $this->api_key,
+            ],
+            'body' => wp_json_encode($payload),
+        ]);
+        if (is_wp_error($response)) {
+            return ['valid' => false, 'success' => false, 'error' => $response->get_error_message()];
+        }
+        return json_decode(wp_remote_retrieve_body($response), true);
+    }
+
+    /**
      * Register a WooCommerce customer in Odoo (creates/updates partner with doc info).
      */
     public function register_customer(array $payload): array {

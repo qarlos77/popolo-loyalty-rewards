@@ -68,4 +68,17 @@ export const odoo = {
       { method: 'POST', body: JSON.stringify({ card_id: cardId, reward_id: rewardId }) },
       token,
     ),
+
+  premioOptions: (token: string, rewardId: number) =>
+    apiFetch<import('./types').PremioOptions>(`/premio-options?reward_id=${rewardId}`, {}, token),
+
+  premioRedeem: (token: string, rewardId: number, productId: number, sede: string) =>
+    apiFetch<{ success: boolean; points_remaining: number; premio: import('./types').Premio }>(
+      '/premio-redeem',
+      { method: 'POST', body: JSON.stringify({ reward_id: rewardId, product_id: productId, sede }) },
+      token,
+    ),
+
+  premios: (token: string) =>
+    apiFetch<{ premios: import('./types').Premio[] }>('/premios', {}, token),
 }

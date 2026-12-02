@@ -57,6 +57,11 @@ class Popolo_Coupon_Bridge {
 
         $code = wc_format_coupon_code((string) $code);
 
+        // Los premios PREMIO-… los atiende class-premio.php
+        if (Popolo_Premio::is_premio_code($code)) {
+            return $data;
+        }
+
         // Si existe como cupón real de WC (post), no intervenimos
         if (wc_get_coupon_id_by_code($code)) {
             return $data;
@@ -91,8 +96,10 @@ class Popolo_Coupon_Bridge {
             'discount_type'        => ($info['wc_discount_type'] ?? '') === 'fixed_cart' ? 'fixed_cart' : 'percent',
             'amount'               => (float) ($info['amount'] ?? 0),
             'individual_use'       => false,
-            'usage_limit'          => 1,
-            'usage_limit_per_user' => 1,
+            // Sin usage_limit/usage_limit_per_user: en un cupón virtual (sin
+            // post) WooCommerce revienta al contarlos (data store nulo en el
+            // checkout de la Store API). El "un solo uso" lo garantiza Odoo
+            // al consumir el código de forma atómica.
             'email_restrictions'   => !empty($info['partner_email']) ? [$info['partner_email']] : [],
             'description'          => sprintf('PopoloPizza Rewards — %s', $info['program_name'] ?? 'cupón'),
         ];
@@ -109,7 +116,7 @@ class Popolo_Coupon_Bridge {
         foreach ($order->get_coupon_codes() as $code) {
             // Solo los virtuales son nuestros: los cupones reales de WC
             // (posts) llevan su propio control de uso local
-            if (wc_get_coupon_id_by_code($code)) {
+            if (wc_get_coupon_id_by_code($code) || Popolo_Premio::is_premio_code($code)) {
                 continue;
             }
 
