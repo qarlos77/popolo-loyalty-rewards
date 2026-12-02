@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowRight, Loader2, User, Mail, Phone, Calendar, ArrowLeft, CheckCircle, CreditCard, KeyRound } from 'lucide-react'
 import { saveSession, getSession } from '@/lib/auth'
+import ComoFunciona from '@/components/ComoFunciona'
 
 export default function RegisterPage() {
   const router = useRouter()
@@ -179,24 +180,10 @@ export default function RegisterPage() {
           </div>
 
           <p className="text-sm leading-relaxed" style={{ color: 'var(--fg-muted)' }}>
-            Únete al programa y empieza a acumular puntos con cada compra para canjearlos por descuentos y productos gratis.
+            Únete al programa y empieza a acumular puntos con cada compra para canjearlos por pizzas gratis.
           </p>
 
-          {/* Benefit bullets */}
-          <div className="space-y-3 text-left">
-            {[
-              { icon: '🎁', text: 'Puntos de bienvenida al unirte' },
-              { icon: '📈', text: 'Gana puntos con cada pedido' },
-              { icon: '🎂', text: 'Beneficio especial en tu cumpleaños' },
-            ].map(item => (
-              <div key={item.icon} className="neo-sm rounded-2xl p-3.5 flex items-center gap-3">
-                <span className="text-lg">{item.icon}</span>
-                <span className="text-xs font-medium" style={{ color: 'var(--fg-muted)' }}>
-                  {item.text}
-                </span>
-              </div>
-            ))}
-          </div>
+          <ComoFunciona />
         </div>
       </div>
 
@@ -213,6 +200,7 @@ export default function RegisterPage() {
           <p className="font-black text-xl tracking-tight" style={{ color: 'var(--fg)' }}>
             PopoloPizza Rewards
           </p>
+          <div className="w-full max-w-sm mt-3"><ComoFunciona compact /></div>
         </div>
 
         <div className="w-full max-w-sm">

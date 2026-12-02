@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowRight, Loader2, Mail, KeyRound, RotateCcw } from 'lucide-react'
 import { saveSession, getSession } from '@/lib/auth'
+import ComoFunciona from '@/components/ComoFunciona'
 
 type Step = 'email' | 'code'
 
@@ -151,28 +152,9 @@ export default function LoginPage() {
             </p>
           </div>
           <p className="text-sm leading-relaxed" style={{ color: 'var(--fg-muted)' }}>
-            Acumula puntos con cada compra y canjéalos por descuentos y productos gratis.
+            Acumula puntos con cada compra y canjéalos por pizzas gratis.
           </p>
-          <div className="space-y-3 text-left">
-            {[
-              { label: 'Puntos acumulados',  value: '1,240 pts', pct: 72 },
-              { label: 'Próximo canje',      value: '260 pts restantes', pct: 72 },
-            ].map(item => (
-              <div key={item.label} className="neo-sm rounded-2xl p-4">
-                <div className="flex justify-between items-baseline mb-2">
-                  <span className="text-xs font-medium" style={{ color: 'var(--fg-muted)' }}>
-                    {item.label}
-                  </span>
-                  <span className="text-xs font-bold" style={{ color: 'var(--accent)' }}>
-                    {item.value}
-                  </span>
-                </div>
-                <div className="h-1.5 rounded-full neo-inset-sm overflow-hidden">
-                  <div className="progress-fill h-full" style={{ width: `${item.pct}%` }} />
-                </div>
-              </div>
-            ))}
-          </div>
+          <ComoFunciona />
         </div>
       </div>
 
@@ -189,6 +171,7 @@ export default function LoginPage() {
           <p className="font-black text-xl tracking-tight" style={{ color: 'var(--fg)' }}>
             PopoloPizza Rewards
           </p>
+          <div className="w-full max-w-sm mt-3"><ComoFunciona compact /></div>
         </div>
 
         <div className="w-full max-w-sm">
