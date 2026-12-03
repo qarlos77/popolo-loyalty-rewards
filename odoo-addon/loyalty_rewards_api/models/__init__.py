@@ -9,3 +9,4 @@ from . import product_webhook
 from . import pos_order
 from . import loyalty_card
 from . import loyalty_reward
+from . import popolo_tope
