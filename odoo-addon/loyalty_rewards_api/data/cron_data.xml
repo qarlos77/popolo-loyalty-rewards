@@ -21,4 +21,17 @@
         <field name="interval_type">hours</field>
         <field name="active">True</field>
     </record>
+
+    <!-- Resumen mensual de puntos al grupo de Administración de Telegram
+         (día 1, 08:00 Lima). Ver models/popolo_tope.py -->
+    <record id="ir_cron_reporte_mensual_puntos" model="ir.cron">
+        <field name="name">Loyalty: Resumen mensual de puntos a Telegram</field>
+        <field name="model_id" ref="loyalty_rewards_api.model_popolo_loyalty_reporte"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_reporte_mensual()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">months</field>
+        <field name="nextcall">2027-01-01 13:00:00</field>
+        <field name="active">True</field>
+    </record>
 </odoo>

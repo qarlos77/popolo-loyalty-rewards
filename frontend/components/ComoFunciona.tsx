@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { PROGRAMA } from '@/lib/programa'
 
 /** Reglas del programa en 3 líneas (inicio, registro y premios). */
@@ -16,6 +17,10 @@ export default function ComoFunciona({ compact = false }: { compact?: boolean })
           <span className="text-xs leading-snug" style={{ color: 'var(--fg-muted)' }}>{item.text}</span>
         </div>
       ))}
+      <p className="text-center text-[11px] pt-1" style={{ color: 'var(--fg-subtle)' }}>
+        Máximo {PROGRAMA.comprasConPuntosPorDia} compras con puntos por día ·{' '}
+        <Link href="/terminos" className="underline">Términos y condiciones</Link>
+      </p>
     </div>
   )
 }

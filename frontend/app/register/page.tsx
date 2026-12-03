@@ -467,6 +467,10 @@ export default function RegisterPage() {
             <p className="text-center text-xs" style={{ color: 'var(--fg-subtle)' }}>
               Te enviaremos un código a tu correo para confirmarlo.
             </p>
+            <p className="text-center text-xs" style={{ color: 'var(--fg-subtle)' }}>
+              Al registrarte aceptas los{' '}
+              <a href="/terminos" target="_blank" className="underline font-semibold">Términos y condiciones</a>.
+            </p>
           </form>
           )}
 

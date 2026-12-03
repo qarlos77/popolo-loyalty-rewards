@@ -4,6 +4,7 @@ import re
 import requests as _req
 from datetime import date as _date, datetime
 from odoo import http, fields
+from ..models.popolo_tope import tope_alcanzado, texto_tope
 from odoo.http import request, Response
 
 
@@ -845,6 +846,16 @@ class LoyaltyAPI(http.Controller):
                     'note': f'Monto mínimo para ganar puntos: {int(1/ratio)} {currency}',
                 })
 
+            tope_msg = ''
+            if points > 0 and tope_alcanzado(request.env, card):
+                # Tope diario (anti-trampa, ver models/popolo_tope.py)
+                tope_msg = f' {texto_tope(request.env)}: no sumó {points} pts.'
+                request.env['loyalty.history'].sudo().create({
+                    'card_id': card.id, 'issued': 0, 'used': 0,
+                    'description': f'{texto_tope(request.env)} (web #{order_id})',
+                })
+                points = 0
+
             if points > 0:
                 card.sudo().write({'points': card.points + points})
                 try:
@@ -879,7 +890,7 @@ class LoyaltyAPI(http.Controller):
                 'message': (f'OK — {points} pts compra'
                             + (f' +{welcome_awarded} bienvenida' if welcome_awarded else '')
                             + f'. Saldo: {card.points}'
-                            + (' (contacto creado)' if partner_created else '')),
+                            + (' (contacto creado)' if partner_created else '') + tope_msg),
             })
             self._notify_whatsapp_earned(partner, total_awarded, card.points)
 
