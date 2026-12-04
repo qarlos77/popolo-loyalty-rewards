@@ -189,7 +189,9 @@ class Popolo_Mautic_Sync {
             return '';
         }
         $host = wp_parse_url(home_url(), PHP_URL_HOST) ?: '';
-        return sanitize_key(explode('.', $host)[0] ?? '');
+        $slug = sanitize_key(explode('.', $host)[0] ?? '');
+        // Mautic rechaza TODO el contacto si la sede no está en su lista.
+        return in_array($slug, ['miraflores', 'sanisidro', 'chacarilla'], true) ? $slug : '';
     }
 
     /* ── HTTP ────────────────────────────────────────────────────────── */
