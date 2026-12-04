@@ -119,7 +119,8 @@ class Popolo_Order_Sync {
             'customer_email' => $order->get_billing_email(),
             // Se unió en el checkout: bono de bienvenida si es su primera vez
             'grant_welcome_points' => $join === 'yes',
-            'marketing_opt_in'     => $order->get_meta('_popolo_marketing_optin') === 'yes',
+            // Unirse a Rewards incluye aceptar publicidad (términos del programa)
+            'marketing_opt_in'     => $join === 'yes',
         ]);
 
         $body = $result['body'];
