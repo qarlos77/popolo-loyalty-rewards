@@ -12,5 +12,5 @@ export const PROGRAMA = {
   sabores: ['Margarita', 'Pepperoni', 'Hawaiian', 'Four Seasons', 'Americana', 'Brooklyn'],
   diasPremio: 15,
   comprasConPuntosPorDia: 2,
-  terminosActualizados: '3 de diciembre de 2026',
+  terminosActualizados: '4 de diciembre de 2026',
 }

@@ -8,7 +8,7 @@ const secciones: { titulo: string; puntos: React.ReactNode[] }[] = [
   {
     titulo: '1. Quién participa',
     puntos: [
-      'Popolo Rewards es el programa de puntos de Popolo Pizza. Participa toda persona que se registre en rewards.popolopizza.com con un correo válido.',
+      'Popolo Rewards es el programa de puntos de Popolo Pizza. Participa toda persona que se registre en rewards.popolopizza.com o que marque «Deseo unirme a Popolo Rewards» al comprar en popolopizza.com, con un correo válido.',
       'Cada persona puede tener una sola cuenta. La cuenta es personal.',
     ],
   },
@@ -38,7 +38,14 @@ const secciones: { titulo: string; puntos: React.ReactNode[] }[] = [
     ],
   },
   {
-    titulo: '5. Condiciones generales',
+    titulo: '5. Ofertas y comunicaciones',
+    puntos: [
+      'Al unirte a Popolo Rewards aceptas recibir ofertas y promociones de Popolo Pizza por correo y WhatsApp. Es una condición para participar en el programa.',
+      'Puedes dejar de recibirlas cuando quieras, con el enlace de baja de cada correo o escribiéndonos. Al hacerlo, tu cuenta deja de participar en Popolo Rewards.',
+    ],
+  },
+  {
+    titulo: '6. Condiciones generales',
     puntos: [
       'Los puntos no tienen valor en dinero: no se cambian por efectivo ni se transfieren a otra cuenta.',
       'Popolo Pizza puede anular los puntos obtenidos de forma indebida y suspender las cuentas que se usen para hacer trampa.',
