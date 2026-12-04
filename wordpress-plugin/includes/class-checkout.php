@@ -235,7 +235,7 @@ class Popolo_Checkout {
         //   hay casilla aparte de publicidad.
         woocommerce_register_additional_checkout_field([
             'id'       => 'popolo-loyalty/join',
-            'label'    => 'Deseo unirme a Popolo Rewards y obtener beneficios exclusivos',
+            'label'    => 'Deseo unirme a Popolo Rewards y recibir beneficios y ofertas exclusivas',
             'location' => 'order',
             'type'     => 'checkbox',
             'required' => false,
