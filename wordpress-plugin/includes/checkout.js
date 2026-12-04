@@ -247,11 +247,15 @@
     // Casillas Rewards/publicidad: WooCommerce agrega "(opcional)" a toda
     // casilla no obligatoria; en estas dos sobra.
     function patchOptInLabels() {
-        var spans = document.querySelectorAll('.wc-block-components-checkbox__label');
+        var spans = document.querySelectorAll('#order .wc-block-components-checkbox__label');
         for (var i = 0; i < spans.length; i++) {
             var t = spans[i].textContent;
-            if ((t.indexOf('Popolo Rewards') !== -1 || t.indexOf('publicidad') !== -1) && / \(opcional\)$/.test(t)) {
-                spans[i].textContent = t.replace(/ \(opcional\)$/, '');
+            var clean = t.replace(/ \(opcional\)$/, '');
+            if (clean.indexOf('Deseo unirme a Popolo Rewards') === 0) {
+                clean = '🎁 ' + clean;
+            }
+            if (clean !== t) {
+                spans[i].textContent = clean;
             }
         }
     }

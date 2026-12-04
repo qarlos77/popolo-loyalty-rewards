@@ -241,7 +241,7 @@ class Popolo_Checkout {
 
         woocommerce_register_additional_checkout_field([
             'id'       => 'popolo-marketing/opt-in',
-            'label'    => 'Acepto recibir publicidad y promociones de Popolo',
+            'label'    => 'Quiero recibir las mejores ofertas',
             'location' => 'order',
             'type'     => 'checkbox',
             'required' => false,
