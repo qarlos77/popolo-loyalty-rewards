@@ -24,6 +24,7 @@ require_once POPOLO_LOYALTY_PLUGIN_DIR . 'includes/class-order-sync.php';
 require_once POPOLO_LOYALTY_PLUGIN_DIR . 'includes/class-checkout.php';
 require_once POPOLO_LOYALTY_PLUGIN_DIR . 'includes/class-coupon-bridge.php';
 require_once POPOLO_LOYALTY_PLUGIN_DIR . 'includes/class-premio.php';
+require_once POPOLO_LOYALTY_PLUGIN_DIR . 'includes/class-mautic-sync.php';
 require_once POPOLO_LOYALTY_PLUGIN_DIR . 'admin/class-admin.php';
 
 /**
@@ -94,6 +95,7 @@ function popolo_loyalty_init() {
     Popolo_Checkout::get_instance();
     Popolo_Coupon_Bridge::get_instance();
     Popolo_Premio::get_instance();
+    Popolo_Mautic_Sync::get_instance();
 
     if (is_admin()) {
         Popolo_Admin::get_instance();
