@@ -765,6 +765,7 @@ class LoyaltyAPI(http.Controller):
         customer_name  = str(body.get('customer_name', '')).strip()
         grant_welcome  = bool(body.get('grant_welcome_points', False))
         birth_date_raw = str(body.get('birth_date', '')).strip()
+        marketing_ok   = bool(body.get('marketing_opt_in', False))
 
         if not order_id or (not email_raw and not vat_raw):
             return _json_response({'error': 'order_id and customer_email or customer_vat are required'}, 400)
@@ -800,6 +801,15 @@ class LoyaltyAPI(http.Controller):
                     'customer_rank': 1,
                 })
                 partner_created = True
+
+            if marketing_ok:
+                # Casilla "Acepto recibir publicidad" del checkout web
+                # (consentimiento expreso, Ley 29733): etiqueta en el contacto.
+                Tag = request.env['res.partner.category'].sudo()
+                tag = Tag.search([('name', '=', 'Acepta publicidad')], limit=1) \
+                    or Tag.create({'name': 'Acepta publicidad'})
+                if tag not in partner.category_id:
+                    partner.sudo().write({'category_id': [(4, tag.id)]})
 
             if birth_date_raw and not partner.loyalty_birth_date:
                 try:

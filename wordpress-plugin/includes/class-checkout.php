@@ -50,6 +50,15 @@ class Popolo_Checkout {
         }
         add_action('woocommerce_set_additional_field_value', [$this, 'sync_additional_field_to_billing_meta'], 10, 4);
 
+        // Rewards marcada por defecto; publicidad sin marcar (consentimiento expreso).
+        add_filter('woocommerce_get_default_value_for_popolo-loyalty/join', fn() => true);
+
+        // La casilla "Deseo unirme a Popolo Rewards" reemplaza a "Crear una
+        // cuenta" del checkout: unirse ya no pide contraseña, DNI ni
+        // cumpleaños (eso va en el onboarding posterior). La cuenta web
+        // sigue disponible desde el botón de perfil del inicio.
+        add_filter('pre_option_woocommerce_enable_signup_and_login_from_checkout', fn() => 'no');
+
         // Capture block checkout data from request (more reliable than order meta)
         add_action('woocommerce_store_api_checkout_update_order_from_request',
             [$this, 'capture_block_data'], 10, 2);
@@ -216,6 +225,27 @@ class Popolo_Checkout {
                 'data-popolo-invoice-field' => '1',
             ],
         ]);
+
+        // Casillas antes de "Realizar el pedido" (Carlos, 2026-12-04):
+        // - Rewards: MARCADA por defecto (ver filtro de valor por defecto en
+        //   el constructor). Con solo el correo del pedido el cliente queda
+        //   inscrito y suma puntos; el onboarding (DNI, cumpleaños) es después.
+        // - Publicidad: SIN marcar. La Ley 29733 pide consentimiento expreso.
+        woocommerce_register_additional_checkout_field([
+            'id'       => 'popolo-loyalty/join',
+            'label'    => 'Deseo unirme a Popolo Rewards y obtener beneficios exclusivos',
+            'location' => 'order',
+            'type'     => 'checkbox',
+            'required' => false,
+        ]);
+
+        woocommerce_register_additional_checkout_field([
+            'id'       => 'popolo-marketing/opt-in',
+            'label'    => 'Acepto recibir publicidad y promociones de Popolo',
+            'location' => 'order',
+            'type'     => 'checkbox',
+            'required' => false,
+        ]);
     }
 
     /* ── Puente Additional Fields (Mi Cuenta) ↔ billing_doc_type/etc ───── */
@@ -309,6 +339,14 @@ class Popolo_Checkout {
             $body['popolo-invoice/wants-invoice']       ?? false,
             FILTER_VALIDATE_BOOLEAN
         );
+        foreach (['popolo-loyalty/join' => '_popolo_rewards_join',
+                  'popolo-marketing/opt-in' => '_popolo_marketing_optin'] as $field => $meta) {
+            $raw = $additional[$field] ?? $billing[$field] ?? $body[$field] ?? null;
+            if ($raw !== null) {
+                $order->update_meta_data($meta, filter_var($raw, FILTER_VALIDATE_BOOLEAN) ? 'yes' : 'no');
+            }
+        }
+
         if ($wants_invoice) {
             $ruc = sanitize_text_field(
                 $additional['popolo-invoice/ruc'] ??

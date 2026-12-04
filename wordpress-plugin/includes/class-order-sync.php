@@ -61,6 +61,21 @@ class Popolo_Order_Sync {
 
         $phone = $this->get_phone($order);
 
+        // Casilla del checkout "Deseo unirme a Popolo Rewards": si el cliente
+        // la DESMARCÓ, el pedido no suma puntos ni lo inscribe. Pedidos sin la
+        // casilla (anteriores) siguen como antes.
+        $join = (string) $order->get_meta('_popolo_rewards_join');
+        if ($join === 'no') {
+            $wpdb->insert(POPOLO_LOYALTY_TABLE, [
+                'order_id' => $order_id, 'order_number' => $order->get_order_number(),
+                'phone' => $phone, 'order_total' => $order->get_total(),
+                'trigger_status' => $trigger_status, 'state' => 'skipped',
+                'synced_at' => current_time('mysql'),
+                'odoo_response' => json_encode(['note' => 'El cliente no quiso unirse a Popolo Rewards']),
+            ]);
+            return;
+        }
+
         // Log entry regardless of outcome
         $log_data = [
             'order_id'       => $order_id,
@@ -102,6 +117,9 @@ class Popolo_Order_Sync {
             'trigger_status' => $trigger_status,
             'customer_name'  => trim($order->get_billing_first_name() . ' ' . $order->get_billing_last_name()),
             'customer_email' => $order->get_billing_email(),
+            // Se unió en el checkout: bono de bienvenida si es su primera vez
+            'grant_welcome_points' => $join === 'yes',
+            'marketing_opt_in'     => $order->get_meta('_popolo_marketing_optin') === 'yes',
         ]);
 
         $body = $result['body'];

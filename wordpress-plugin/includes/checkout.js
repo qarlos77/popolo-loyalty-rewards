@@ -244,6 +244,18 @@
         }
     }
 
+    // Casillas Rewards/publicidad: WooCommerce agrega "(opcional)" a toda
+    // casilla no obligatoria; en estas dos sobra.
+    function patchOptInLabels() {
+        var spans = document.querySelectorAll('.wc-block-components-checkbox__label');
+        for (var i = 0; i < spans.length; i++) {
+            var t = spans[i].textContent;
+            if ((t.indexOf('Popolo Rewards') !== -1 || t.indexOf('publicidad') !== -1) && / \(opcional\)$/.test(t)) {
+                spans[i].textContent = t.replace(/ \(opcional\)$/, '');
+            }
+        }
+    }
+
     /* ── Textos/íconos estáticos que WooCommerce renderiza en inglés/genérico ─
        Todas idempotentes (chequean el texto/estado actual antes de tocar
        nada), así que correrlas de nuevo en cada mutación del DOM es seguro —
@@ -834,6 +846,7 @@
 
     function patchStaticTexts() {
         patchShippingToggleLabels();
+        patchOptInLabels();
         patchDeliveryIcon();
         patchContactStepTitle();
         renderPickupSedeSelector();
@@ -938,6 +951,7 @@
                 }
 
                 patchCreateAccountLabel();
+                patchOptInLabels();
                 patchLoginPrompt();
 
                 // Always enforce visibility — React re-renders create new DOM elements
